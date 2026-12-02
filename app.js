@@ -515,9 +515,15 @@
       stats.className = "city-stats";
       const whenRow = document.createElement("div");
       whenRow.className = "recent-city-when";
+      const eventDate = new Date(item.time);
+      const date = document.createElement("span");
+      date.className = "recent-city-date";
+      date.textContent = eventDate.getFullYear() === new Date().getFullYear()
+        ? eventDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
+        : eventDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
       const when = document.createElement("strong");
-      when.textContent = new Date(item.time).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      when.title = new Date(item.time).toLocaleString("pt-BR");
+      when.textContent = eventDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      when.title = eventDate.toLocaleString("pt-BR");
       const seconds = Math.max(0, Math.round(item.duration || 0));
       const duration = document.createElement("span");
       duration.className = "recent-city-duration";
@@ -525,7 +531,7 @@
         ? " · —"
         : ` · ${seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`}`;
       duration.title = "Tempo que o visitante ficou no site";
-      whenRow.append(when, duration);
+      whenRow.append(date, when, duration);
       const page = document.createElement("small");
       page.className = "recent-city-page";
       page.textContent = item.page || "—";
