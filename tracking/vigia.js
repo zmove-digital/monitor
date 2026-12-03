@@ -27,7 +27,8 @@
     return;
   }
 
-  const pageStartedAt = Date.now();
+  let segmentStartedAt = Date.now();
+  let exitRecorded = false;
   const getPagePath = () => window.location.pathname.slice(0, 2048) || "/";
 
   const getReferrerDomain = () => {
@@ -87,7 +88,7 @@
       page_path: getPagePath(),
       ...(eventType === "page_view" ? { referrer_domain: source } : {}),
       ...(eventType === "page_exit"
-        ? { page_duration_seconds: Math.min(86400, Math.floor((Date.now() - pageStartedAt) / 1000)) }
+        ? { page_duration_seconds: Math.min(86400, Math.floor((Date.now() - segmentStartedAt) / 1000)) }
         : {}),
     };
     return fetch(`${endpoint}?site_id=${encodeURIComponent(siteId)}`, {
@@ -104,11 +105,27 @@
     });
   };
 
+  // Record the exit once per active segment. Mobile browsers often skip
+  // `pagehide`, so hiding the tab/app also closes the segment; coming back
+  // starts a new one, keeping the sum of durations close to the real active time.
+  const sendExit = (keepalive = false) => {
+    if (exitRecorded) return;
+    exitRecorded = true;
+    void send("page_exit", keepalive);
+  };
+
   void send("page_view");
   window.setInterval(() => {
     if (document.visibilityState === "visible") void send("heartbeat");
   }, 25_000);
-  window.addEventListener("pagehide", () => {
-    void send("page_exit", true);
-  }, { once: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      sendExit(true);
+    } else {
+      segmentStartedAt = Date.now();
+      exitRecorded = false;
+      void send("heartbeat");
+    }
+  });
+  window.addEventListener("pagehide", () => sendExit(true), { once: true });
 })();

@@ -466,12 +466,32 @@
   const renderRecentCities = (events, emptyMessage = "Nenhuma cidade foi registrada neste período.") => {
     const container = document.getElementById("recent-cities-list");
     if (!container) return;
-    const sessionDurations = new Map();
+    const sessionStats = new Map();
     events.forEach((event) => {
-      if (event.event_type !== "page_exit" || event.page_duration_seconds == null) return;
       const id = event.visitor_session_id;
-      sessionDurations.set(id, (sessionDurations.get(id) || 0) + Number(event.page_duration_seconds));
+      if (!id) return;
+      const stats = sessionStats.get(id) || { exitSeconds: 0, first: null, last: null };
+      const time = Date.parse(event.occurred_at);
+      if (Number.isFinite(time)) {
+        if (stats.first == null || time < stats.first) stats.first = time;
+        if (stats.last == null || time > stats.last) stats.last = time;
+      }
+      if (event.event_type === "page_exit" && event.page_duration_seconds != null) {
+        stats.exitSeconds += Number(event.page_duration_seconds);
+      }
+      sessionStats.set(id, stats);
     });
+    // Prefer the time reported on page_exit. When the browser never sent an exit
+    // (app closed, tab discarded, mobile background), fall back to the span between
+    // the first and last event of the session so the duration is still shown.
+    const getSessionSeconds = (id) => {
+      const stats = sessionStats.get(id);
+      if (!stats) return null;
+      if (stats.exitSeconds > 0) return Math.round(stats.exitSeconds);
+      if (stats.first == null || stats.last == null) return null;
+      const span = Math.max(0, Math.round((stats.last - stats.first) / 1000));
+      return span > 0 ? span : null;
+    };
     const latestByCity = new Map();
     events.forEach((event) => {
       if (event.event_type !== "page_view" || !event.city) return;
@@ -485,7 +505,7 @@
           country: event.country_code,
           time,
           page: event.page_path || "",
-          duration: sessionDurations.has(event.visitor_session_id) ? sessionDurations.get(event.visitor_session_id) : null,
+          duration: getSessionSeconds(event.visitor_session_id),
         });
       }
     });
