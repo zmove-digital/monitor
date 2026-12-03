@@ -462,7 +462,8 @@
     renderCityRows(topCityList, ranking, { limit: 5, withBars: true, emptyMessage });
   };
 
-  // One row per city, using its most recent page view, sorted by recency.
+  // One row per visit (visitor session), sorted by recency. A city can appear
+  // more than once: each new access is a separate record, even from the same city.
   const renderRecentCities = (events, emptyMessage = "Nenhuma cidade foi registrada neste período.") => {
     const container = document.getElementById("recent-cities-list");
     if (!container) return;
@@ -492,15 +493,15 @@
       const span = Math.max(0, Math.round((stats.last - stats.first) / 1000));
       return span > 0 ? span : null;
     };
-    const latestByCity = new Map();
+    const latestBySession = new Map();
     events.forEach((event) => {
       if (event.event_type !== "page_view" || !event.city) return;
       const time = Date.parse(event.occurred_at);
       if (!Number.isFinite(time)) return;
-      const key = `${event.city.toLowerCase()}|${(event.country_code || "").toLowerCase()}`;
-      const previous = latestByCity.get(key);
+      const key = event.visitor_session_id || `${event.city.toLowerCase()}|${(event.country_code || "").toLowerCase()}|${time}`;
+      const previous = latestBySession.get(key);
       if (!previous || time > previous.time) {
-        latestByCity.set(key, {
+        latestBySession.set(key, {
           city: event.city,
           country: event.country_code,
           time,
@@ -509,7 +510,7 @@
         });
       }
     });
-    const recent = [...latestByCity.values()].sort((a, b) => b.time - a.time).slice(0, 5);
+    const recent = [...latestBySession.values()].sort((a, b) => b.time - a.time).slice(0, 5);
     container.replaceChildren();
     if (!recent.length) {
       const empty = document.createElement("p");
